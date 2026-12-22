@@ -1,0 +1,20 @@
+# LMC — LLM Model Creator · dipendenze complete
+# Solo interfaccia web + lettura/scrittura GGUF + backend:
+#   pip install fastapi uvicorn python-multipart numpy httpx
+fastapi>=0.110
+uvicorn>=0.29
+python-multipart>=0.0.9
+numpy>=1.26
+httpx>=0.27
+
+# Addestramento (LoRA / modello da zero) e download Hugging Face
+torch>=2.2
+transformers>=4.44
+tokenizers>=0.19
+peft>=0.10
+accelerate>=0.30
+huggingface_hub>=0.23
+safetensors>=0.4
+
+# Opzionale: inferenza GGUF diretta senza LM Studio/Ollama
+# llama-cpp-python>=0.2.90

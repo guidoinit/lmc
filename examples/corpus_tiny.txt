@@ -1,0 +1,9 @@
+Ciao! Come posso aiutarti oggi? Sono un assistente virtuale e rispondo in italiano.
+
+Il formato GGUF è il formato di file usato da Ollama e LM Studio per eseguire modelli linguistici in locale.
+
+Per addestrare un modello servono dati di qualità e pazienza: il fine-tuning LoRA permette di personalizzare un modello con poche risorse.
+
+Un modello linguistico prevede la parola successiva in una frase, imparando dai testi che gli vengono forniti.
+
+Grazie per la domanda! Ecco una risposta semplice e chiara.

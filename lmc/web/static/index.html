@@ -1,0 +1,662 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LMC — LLM Model Creator</title>
+  <meta name="description" content="Crea, addestra, converti (GGUF), ispeziona e interroga modelli linguistici per Ollama e LM Studio.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%237c6cff'/%3E%3Cstop offset='1' stop-color='%234fd1c5'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%230b0e17'/%3E%3Cpath d='M18 16v32h16' stroke='url(%23g)' stroke-width='7' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='45' cy='22' r='5' fill='%234fd1c5'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <!-- ===================== ICONE SVG ===================== -->
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+    <symbol id="i-home" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></symbol>
+    <symbol id="i-cube" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+    <symbol id="i-wand" viewBox="0 0 24 24"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></symbol>
+  </svg>
+
+  <div id="app">
+    <!-- ===================== SIDEBAR ===================== -->
+    <aside class="sidebar">
+      <a class="brand" href="#/dashboard">
+        <div class="brand-mark">L</div>
+        <div>
+          <div class="brand-name">LMC</div>
+          <div class="brand-sub">LLM Model Creator</div>
+        </div>
+      </a>
+
+      <nav id="nav" class="nav">
+        <a href="#/dashboard" data-route="dashboard"><svg class="icon"><use href="#i-home"/></svg><span>Dashboard</span></a>
+        <a href="#/wizard" data-route="wizard"><svg class="icon"><use href="#i-spark"/></svg><span>Wizard</span></a>
+        <a href="#/models" data-route="models"><svg class="icon"><use href="#i-cube"/></svg><span>Modelli</span><span class="nav-count" id="nav-models-count"></span></a>
+        <a href="#/chat" data-route="chat"><svg class="icon"><use href="#i-chat"/></svg><span>Chat</span></a>
+        <a href="#/create" data-route="create"><svg class="icon"><use href="#i-wand"/></svg><span>Crea &amp; Converti</span></a>
+        <a href="#/train" data-route="train"><svg class="icon"><use href="#i-bolt"/></svg><span>Addestra</span><span class="nav-dot" id="nav-jobs-dot" hidden></span></a>
+        <a href="#/guide" data-route="guide"><svg class="icon"><use href="#i-book"/></svg><span>Guida</span></a>
+      </nav>
+
+      <div class="side-status" id="side-status">
+        <div class="side-status-row" id="ss-lmstudio"><span class="dot dot-off"></span><span>LM Studio</span><em>...</em></div>
+        <div class="side-status-row" id="ss-ollama"><span class="dot dot-off"></span><span>Ollama</span><em>...</em></div>
+      </div>
+      <div class="side-foot">v1.0 · locale e privato</div>
+    </aside>
+
+    <!-- ===================== MAIN ===================== -->
+    <main class="main">
+
+      <!-- ============ DASHBOARD ============ -->
+      <section class="page" id="page-dashboard">
+        <header class="page-head">
+          <div>
+            <h1>Dashboard</h1>
+            <p class="page-sub">Crea, addestra, converti e interroga modelli linguistici compatibili con Ollama e LM Studio.</p>
+          </div>
+          <div class="head-actions">
+            <a class="btn btn-primary" href="#/wizard"><svg class="icon"><use href="#i-spark"/></svg>Wizard modelli</a>
+            <button class="btn btn-ghost" id="dash-refresh-btn"><svg class="icon"><use href="#i-refresh"/></svg>Aggiorna</button>
+          </div>
+        </header>
+
+        <div class="grid grid-4" id="dash-status-cards"></div>
+
+        <div class="card pipeline-card">
+          <div class="card-title">La pipeline di LMC</div>
+          <div class="pipeline">
+            <a class="pipe-step" href="#/train"><div class="pipe-ico"><svg class="icon"><use href="#i-book"/></svg></div><div><b>1 · Dati</b><span>Dataset JSONL in formato chat</span></div></a>
+            <svg class="icon pipe-arrow"><use href="#i-arrow"/></svg>
+            <a class="pipe-step" href="#/train"><div class="pipe-ico"><svg class="icon"><use href="#i-bolt"/></svg></div><div><b>2 · Addestra</b><span>LoRA su un modello HF oppure modello tiny da zero</span></div></a>
+            <svg class="icon pipe-arrow"><use href="#i-arrow"/></svg>
+            <a class="pipe-step" href="#/create"><div class="pipe-ico"><svg class="icon"><use href="#i-wand"/></svg></div><div><b>3 · Converti</b><span>Hugging Face → GGUF (F16, Q8_0, Q4_0, …)</span></div></a>
+            <svg class="icon pipe-arrow"><use href="#i-arrow"/></svg>
+            <a class="pipe-step" href="#/models"><div class="pipe-ico"><svg class="icon"><use href="#i-cube"/></svg></div><div><b>4 · Usa</b><span>Importa in LM Studio / Ollama e chatta</span></div></a>
+          </div>
+        </div>
+
+        <div class="grid grid-3" style="margin-top:16px">
+          <a class="card quick-card" href="#/create">
+            <div class="quick-ico q-purple"><svg class="icon"><use href="#i-wand"/></svg></div>
+            <div><b>Crea un formato GGUF</b><span>Converti un modello Hugging Face locale, scaricalo dall'Hub o costruisci un GGUF personalizzato.</span></div>
+            <svg class="icon quick-arrow"><use href="#i-arrow"/></svg>
+          </a>
+          <a class="card quick-card" href="#/train">
+            <div class="quick-ico q-teal"><svg class="icon"><use href="#i-bolt"/></svg></div>
+            <div><b>Addestra / istruisci</b><span>Fine-tuning LoRA con il tuo dataset di istruzioni o modello demo addestrato da zero.</span></div>
+            <svg class="icon quick-arrow"><use href="#i-arrow"/></svg>
+          </a>
+          <a class="card quick-card" href="#/chat">
+            <div class="quick-ico q-blue"><svg class="icon"><use href="#i-chat"/></svg></div>
+            <div><b>Interroga i modelli</b><span>Chat con streaming verso LM Studio, Ollama o GGUF locali.</span></div>
+            <svg class="icon quick-arrow"><use href="#i-arrow"/></svg>
+          </a>
+        </div>
+
+        <div class="grid grid-2" style="margin-top:16px">
+          <div class="card">
+            <div class="card-head"><div class="card-title">Modelli disponibili</div><a class="link" href="#/models">Vedi tutti <svg class="icon"><use href="#i-arrow"/></svg></a></div>
+            <div id="dash-recent" class="model-mini-list"><div class="empty-inline">Caricamento…</div></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><div class="card-title">Ambiente</div><span class="muted small" id="dash-disk"></span></div>
+            <div id="dash-env" class="env-grid"><div class="empty-inline">Caricamento…</div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ MODELLI ============ -->
+      <section class="page" id="page-models">
+        <header class="page-head">
+          <div>
+            <h1>Modelli</h1>
+            <p class="page-sub">Tutti i modelli GGUF scoperti: LM Studio, Ollama e file locali esportati da LMC. Ispeziona metadati, tokenizer e tensori.</p>
+          </div>
+          <div class="head-actions">
+            <a class="btn btn-primary" href="#/wizard"><svg class="icon"><use href="#i-spark"/></svg>Wizard modelli</a>
+            <button class="btn btn-ghost" id="models-refresh-btn"><svg class="icon"><use href="#i-refresh"/></svg>Ricarica</button>
+          </div>
+        </header>
+        <div class="toolbar">
+          <div class="search-box"><svg class="icon"><use href="#i-eye"/></svg><input id="models-search" type="search" placeholder="Cerca per nome, architettura, quantizzazione…"></div>
+          <div class="chips" id="models-filters">
+            <button class="chip active" data-filter="all">Tutti</button>
+            <button class="chip" data-filter="lm-studio">LM Studio</button>
+            <button class="chip" data-filter="ollama">Ollama</button>
+            <button class="chip" data-filter="locale">Locali LMC</button>
+          </div>
+          <span class="muted small" id="models-count"></span>
+        </div>
+        <div class="card table-card">
+          <div class="table-wrap">
+            <table class="table" id="models-table">
+              <thead>
+                <tr><th>Modello</th><th>Origine</th><th>Architettura</th><th>Quant.</th><th>Parametri</th><th>Dimensione</th><th>Contesto</th><th>Chat</th><th></th></tr>
+              </thead>
+              <tbody id="models-tbody"></tbody>
+            </table>
+          </div>
+          <div id="models-empty" class="empty" hidden>
+            <div class="empty-ico"><svg class="icon"><use href="#i-cube"/></svg></div>
+            <b>Nessun modello trovato</b>
+            <span>Esporta un GGUF dalla scheda «Crea &amp; Converti» oppure installa modelli in LM Studio / Ollama.</span>
+            <a class="btn btn-primary btn-sm" href="#/create">Crea un modello GGUF</a>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ CHAT ============ -->
+      <section class="page" id="page-chat">
+        <header class="page-head">
+          <div>
+            <h1>Chat</h1>
+            <p class="page-sub">Interroga i modelli con risposte in streaming. Scegli modello e backend (automatico, LM Studio, Ollama o llama.cpp integrato).</p>
+          </div>
+          <button class="btn btn-ghost" id="chat-new-btn"><svg class="icon"><use href="#i-plus"/></svg>Nuova chat</button>
+        </header>
+
+        <div id="chat-banner" class="banner banner-warn" hidden></div>
+
+        <div class="chat-layout">
+          <aside class="card chat-side">
+            <div class="field">
+              <label for="chat-model">Modello</label>
+              <select id="chat-model" class="input"></select>
+              <div class="hint" id="chat-model-info"></div>
+            </div>
+            <div class="field">
+              <label for="chat-backend">Backend</label>
+              <select id="chat-backend" class="input">
+                <option value="auto">Automatico</option>
+                <option value="lmstudio">LM Studio (API OpenAI)</option>
+                <option value="ollama">Ollama</option>
+                <option value="llama_cpp">llama-cpp-python (integrato)</option>
+              </select>
+              <div class="hint" id="chat-backend-hint"></div>
+            </div>
+            <hr class="sep">
+            <div class="field">
+              <label for="chat-system">Prompt di sistema</label>
+              <textarea id="chat-system" class="input" rows="3" placeholder="Sei un assistente utile che risponde in italiano."></textarea>
+            </div>
+            <div class="field">
+              <label class="label-row"><span>Temperature</span><span class="mono" id="chat-temp-val">0.7</span></label>
+              <input id="chat-temp" type="range" min="0" max="2" step="0.05" value="0.7">
+            </div>
+            <div class="field">
+              <label class="label-row"><span>Top-p</span><span class="mono" id="chat-topp-val">0.9</span></label>
+              <input id="chat-topp" type="range" min="0.05" max="1" step="0.05" value="0.9">
+            </div>
+            <div class="field">
+              <label for="chat-maxtok">Max token risposta</label>
+              <input id="chat-maxtok" class="input" type="number" min="16" max="8192" step="16" value="512">
+            </div>
+            <div class="chat-side-actions">
+              <button class="btn btn-ghost btn-sm" id="chat-clear-params" type="button">Reimposta parametri</button>
+            </div>
+          </aside>
+
+          <div class="card chat-main">
+            <div class="chat-messages" id="chat-messages"></div>
+            <form class="chat-composer" id="chat-form">
+              <textarea id="chat-input" class="input" rows="2" placeholder="Scrivi un messaggio… (Invio per inviare, Maiusc+Invio per andare a capo)"></textarea>
+              <div class="chat-composer-btns">
+                <button class="btn btn-ghost btn-icon" type="button" id="chat-stop-btn" hidden title="Interrompi generazione"><svg class="icon"><use href="#i-stop"/></svg></button>
+                <button class="btn btn-primary btn-icon" type="submit" id="chat-send-btn" title="Invia"><svg class="icon"><use href="#i-send"/></svg></button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ CREA & CONVERTI ============ -->
+      <section class="page" id="page-create">
+        <header class="page-head">
+          <div>
+            <h1>Crea &amp; Converti</h1>
+            <p class="page-sub">Genera formati GGUF compatibili con Ollama e LM Studio, costruisci GGUF personalizzati e gestisci gli export.</p>
+          </div>
+        </header>
+
+        <div class="tabs" id="create-tabs">
+          <button class="tab active" data-ctab="hf">Hugging Face → GGUF</button>
+          <button class="tab" data-ctab="builder">GGUF personalizzato</button>
+          <button class="tab" data-ctab="exports">Esportati <span class="tab-badge" id="exports-count-badge">0</span></button>
+        </div>
+
+        <!-- ---- TAB HF ---- -->
+        <div class="ctab" id="ctab-hf">
+          <div class="grid grid-2">
+            <div class="card">
+              <div class="card-head"><div class="card-title"><span class="step-n">1</span> Sorgente Hugging Face</div></div>
+              <div class="field">
+                <label for="hf-dir">Cartella del modello (config.json + safetensors + tokenizer.json)</label>
+                <div class="input-row">
+                  <input id="hf-dir" class="input mono" type="text" placeholder="/percorso/del/modello  oppure  ~/.lmc/hf/Qwen--Qwen2.5-0.5B-Instruct">
+                  <button class="btn btn-ghost" id="hf-inspect-btn" type="button"><svg class="icon"><use href="#i-eye"/></svg>Ispeziona</button>
+                </div>
+                <div class="hint">Architetture supportate: Llama/Mistral, Qwen2/Qwen3 (anche MoE), GPT-2, GPT-J, GPT-NeoX, Falcon, BLOOM, MPT, Phi-2/Phi-3/Phi-4, Gemma 1/2/3, StableLM, OLMo/OLMo2, StarCoder/StarCoder2, Command-R, InternLM2, Baichuan, XVERSE, MiniCPM, Mixtral, T5 e BERT. Tokenizer: BPE byte-level, SentencePiece (tokenizer.json o tokenizer.model) e WordPiece.</div>
+              </div>
+              <div id="hf-info"></div>
+              <hr class="sep">
+              <div class="sub-title">Scarica dall'Hub Hugging Face</div>
+              <div class="input-row">
+                <input id="hf-repo" class="input mono" type="text" placeholder="Qwen/Qwen2.5-0.5B-Instruct">
+                <button class="btn btn-ghost" id="hf-download-btn" type="button"><svg class="icon"><use href="#i-download"/></svg>Scarica</button>
+              </div>
+              <div class="hint">Scarica solo config/tokenizer/safetensors. Controlla lo spazio libero su disco prima del download.</div>
+              <hr class="sep">
+              <div class="sub-title">Cartelle HF locali</div>
+              <div id="hf-local-list" class="local-list"><div class="empty-inline">Nessuna cartella locale</div></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><div class="card-title"><span class="step-n">2</span> Parametri di conversione</div></div>
+              <div class="field">
+                <label for="conv-name">Nome modello</label>
+                <input id="conv-name" class="input" type="text" placeholder="es. qwen2.5-0.5b-istruito">
+              </div>
+              <div class="field">
+                <label for="conv-outtype">Quantizzazione</label>
+                <select id="conv-outtype" class="input">
+                  <option value="F16">F16 — qualità massima, ~2 byte/param (consigliato)</option>
+                  <option value="Q8_0">Q8_0 — quasi senza perdita, ~1,06 byte/param</option>
+                  <option value="Q4_0">Q4_0 — molto compatto, ~0,56 byte/param</option>
+                  <option value="BF16">BF16 — bfloat16, 2 byte/parametro</option>
+                  <option value="F32">F32 — nessuna compressione, 4 byte/parametro</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="conv-pre">Pre-tokenizer (avanzato)</label>
+                <select id="conv-pre" class="input">
+                  <option value="">Automatico (in base al modello)</option>
+                  <option value="qwen2">qwen2 (Qwen2 / Qwen2.5 / Qwen3)</option>
+                  <option value="llama-bpe">llama-bpe (Llama 3)</option>
+                  <option value="smollm">smollm (SmolLM2 / ChatML)</option>
+                  <option value="gpt-2">gpt-2</option>
+                  <option value="gpt-4o">gpt-4o (Phi-4-mini / stile GPT-4o)</option>
+                  <option value="falcon">falcon</option>
+                  <option value="falcon3">falcon3</option>
+                  <option value="bloom">bloom</option>
+                  <option value="mpt">mpt</option>
+                  <option value="phi-2">phi-2</option>
+                  <option value="stablelm2">stablelm2</option>
+                  <option value="olmo">olmo</option>
+                  <option value="dbrx">dbrx (OLMo 2 / cl100k)</option>
+                  <option value="starcoder">starcoder (StarCoder2)</option>
+                  <option value="command-r">command-r (Command-R / Cohere)</option>
+                  <option value="refact">refact</option>
+                  <option value="default">default (SentencePiece)</option>
+                </select>
+                <div class="hint">Le norme e i bias (tensori 1D) vengono sempre salvati in F32, come nella conversione ufficiale llama.cpp.</div>
+              </div>
+              <div class="field">
+                <label>File di output</label>
+                <div class="outfile mono" id="conv-outfile">—</div>
+              </div>
+              <button class="btn btn-primary btn-block" id="conv-btn" type="button"><svg class="icon"><use href="#i-wand"/></svg>Converti in GGUF</button>
+              <div class="hint center" style="margin-top:10px">La conversione gira in background: puoi seguire l'avanzamento qui sotto.</div>
+            </div>
+          </div>
+
+          <div id="create-jobs" class="jobs-stack" style="margin-top:16px"></div>
+        </div>
+
+        <!-- ---- TAB BUILDER ---- -->
+        <div class="ctab" id="ctab-builder" hidden>
+          <div class="grid grid-2">
+            <div class="card">
+              <div class="card-head"><div class="card-title">GGUF personalizzato</div><span class="badge badge-neutral">per esperti</span></div>
+              <p class="muted small">Crea un file GGUF valido partendo da zero: metadati tipizzati e, facoltativamente, tensori da un archivio <code>.npz</code> (un array NumPy per tensore). Utile per esperimenti e per verificare il lettore GGUF. Per un modello eseguibile in chat usa la conversione Hugging Face → GGUF.</p>
+              <div class="grid grid-2 gap-sm">
+                <div class="field"><label for="b-name">Nome</label><input id="b-name" class="input" type="text" value="custom-model"></div>
+                <div class="field"><label for="b-arch">Architettura</label><input id="b-arch" class="input mono" type="text" value="custom"></div>
+                <div class="field"><label for="b-ctx">Context length</label><input id="b-ctx" class="input" type="number" min="0" step="1" value="2048"></div>
+                <div class="field"><label for="b-quant">Tipo tensori</label>
+                  <select id="b-quant" class="input">
+                    <option value="F16">F16</option><option value="F32">F32</option><option value="Q8_0">Q8_0</option>
+                    <option value="Q4_0">Q4_0</option><option value="BF16">BF16</option>
+                  </select>
+                </div>
+              </div>
+              <div class="field">
+                <label for="b-meta">Metadati aggiuntivi (JSON, opzionale)</label>
+                <textarea id="b-meta" class="input mono" rows="4" placeholder='{"custom.author": "LMC", "custom.flag": true, "custom.versione": 3}'></textarea>
+              </div>
+              <div class="field">
+                <label for="b-file">Tensori (.npz, opzionale)</label>
+                <input id="b-file" type="file" accept=".npz" class="input file-input">
+                <div class="hint">Array con ultima dimensione multipla di 32 per Q8_0/Q4_0; i tensori 1D restano in F32.</div>
+              </div>
+              <button class="btn btn-primary btn-block" id="b-build-btn" type="button"><svg class="icon"><use href="#i-plus"/></svg>Crea file GGUF</button>
+            </div>
+            <div class="card">
+              <div class="card-head"><div class="card-title">Risultato</div></div>
+              <div id="b-result" class="empty-inline">Compila il modulo e crea il tuo GGUF: qui vedrai il riepilogo.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ---- TAB EXPORTS ---- -->
+        <div class="ctab" id="ctab-exports" hidden>
+          <div class="toolbar">
+            <span class="muted small">File GGUF presenti nella cartella export di LMC, con Modelfile e metadati associati.</span>
+            <button class="btn btn-ghost btn-sm" id="exports-refresh-btn" style="margin-left:auto"><svg class="icon"><use href="#i-refresh"/></svg>Aggiorna</button>
+          </div>
+          <div id="exports-list" class="exports-list"></div>
+        </div>
+      </section>
+
+      <!-- ============ ADDESTRA ============ -->
+      <section class="page" id="page-train">
+        <header class="page-head">
+          <div>
+            <h1>Addestra</h1>
+            <p class="page-sub">Istruisci un modello con i tuoi dati: fine-tuning LoRA di un modello Hugging Face oppure modello demo addestrato da zero, poi converti in GGUF.</p>
+          </div>
+        </header>
+
+        <div id="train-deps-warning"></div>
+
+        <div class="grid grid-2 train-grid">
+          <div class="card">
+            <div class="card-head"><div class="card-title"><span class="step-n">1</span> Dataset di istruzione (JSONL)</div><span class="badge badge-neutral" id="ds-badge">?</span></div>
+            <div class="toolbar compact">
+              <button class="btn btn-ghost btn-sm" id="ds-example-btn" type="button"><svg class="icon"><use href="#i-spark"/></svg>Carica esempio</button>
+              <label class="btn btn-ghost btn-sm" for="ds-file-input"><svg class="icon"><use href="#i-upload"/></svg>Importa .jsonl</label>
+              <input id="ds-file-input" type="file" accept=".jsonl,.json,.txt" hidden>
+              <button class="btn btn-ghost btn-sm" id="ds-validate-btn" type="button"><svg class="icon"><use href="#i-check"/></svg>Analizza</button>
+            </div>
+            <textarea id="ds-text" class="input mono ds-textarea" spellcheck="false" placeholder='Un esempio JSON per riga, ad esempio:&#10;{"messages":[{"role":"user","content":"Che cos&apos;è il formato GGUF?"},{"role":"assistant","content":"È il formato usato da Ollama e LM Studio."}]}'></textarea>
+            <details class="help-details">
+              <summary>Formati accettati</summary>
+              <div class="small muted">
+                <code>{"messages":[{"role":"user","content":"…"},{"role":"assistant","content":"…"}]}</code> (formato chat, consigliato)<br>
+                <code>{"prompt":"…","response":"…"}</code> · <code>{"instruction":"…","input":"…","output":"…"}</code> · <code>{"text":"…"}</code>
+              </div>
+            </details>
+            <div id="ds-stats"></div>
+            <hr class="sep">
+            <div class="sub-title">Dataset salvati</div>
+            <div class="input-row">
+              <select id="ds-saved" class="input"><option value="">— seleziona —</option></select>
+              <button class="btn btn-ghost btn-sm" id="ds-load-btn" type="button">Carica</button>
+              <button class="btn btn-ghost btn-sm" id="ds-save-btn" type="button">Salva</button>
+              <button class="btn btn-ghost btn-sm btn-danger-ghost" id="ds-delete-btn" type="button" title="Elimina dataset selezionato"><svg class="icon"><use href="#i-trash"/></svg></button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><div class="card-title"><span class="step-n">2</span> Modalità di addestramento</div></div>
+            <div class="mode-cards">
+              <label class="mode-card selected" id="mode-lora">
+                <input type="radio" name="train-mode" value="lora" checked>
+                <div class="mode-ico q-purple"><svg class="icon"><use href="#i-bolt"/></svg></div>
+                <div><b>LoRA su modello HF</b><span>Fine-tuning leggero di un modello pre-addestrato (locale o Hub). Ideale per istruzioni reali.</span></div>
+              </label>
+              <label class="mode-card" id="mode-tiny">
+                <input type="radio" name="train-mode" value="tiny">
+                <div class="mode-ico q-teal"><svg class="icon"><use href="#i-spark"/></svg></div>
+                <div><b>Da zero (tiny, demo)</b><span>Addestra in pochi secondi un mini-Llama con tokenizer BPE: perfetto per provare l'intera pipeline.</span></div>
+              </label>
+            </div>
+
+            <div id="lora-fields" class="mode-fields">
+              <div class="field">
+                <label for="lora-base">Modello base (repo Hugging Face o cartella locale)</label>
+                <input id="lora-base" class="input mono" type="text" list="lora-base-list" placeholder="HuggingFaceTB/SmolLM2-135M-Instruct">
+                <datalist id="lora-base-list">
+                  <option value="HuggingFaceTB/SmolLM2-135M-Instruct">
+                  <option value="Qwen/Qwen2.5-0.5B-Instruct">
+                  <option value="Qwen/Qwen3-0.6B">
+                </datalist>
+                <div class="hint">Scarica il modello al primo uso (serve spazio disco e connessione). Per una cartella locale, incolla il percorso assoluto.</div>
+              </div>
+              <div class="grid grid-3 gap-sm">
+                <div class="field"><label for="lora-name">Nome output</label><input id="lora-name" class="input" type="text" value="modello-lora"></div>
+                <div class="field"><label for="lora-epochs">Epoche</label><input id="lora-epochs" class="input" type="number" min="1" max="20" value="1"></div>
+                <div class="field"><label for="lora-maxsteps">Max step (0 = auto)</label><input id="lora-maxsteps" class="input" type="number" min="0" value="0"></div>
+                <div class="field"><label for="lora-lr">Learning rate</label><input id="lora-lr" class="input" type="number" step="0.00001" min="0.000001" value="0.0002"></div>
+                <div class="field"><label for="lora-bs">Batch size</label><input id="lora-bs" class="input" type="number" min="1" max="32" value="1"></div>
+                <div class="field"><label for="lora-ga">Grad. accumulation</label><input id="lora-ga" class="input" type="number" min="1" max="64" value="4"></div>
+                <div class="field"><label for="lora-seq">Max sequence length</label><input id="lora-seq" class="input" type="number" min="32" max="8192" step="32" value="512"></div>
+                <div class="field"><label for="lora-r">LoRA r</label><input id="lora-r" class="input" type="number" min="1" max="256" value="16"></div>
+                <div class="field"><label for="lora-alpha">LoRA alpha</label><input id="lora-alpha" class="input" type="number" min="1" max="512" value="32"></div>
+                <div class="field"><label for="lora-device">Device</label>
+                  <select id="lora-device" class="input"><option value="auto">Auto (CUDA se disponibile, altrimenti CPU)</option><option value="cpu">CPU</option><option value="mps">Apple Silicon (MPS) — sperimentale</option><option value="cuda">CUDA</option></select>
+                  <div class="hint">Per stabilità MPS viene usato solo impostando <code>LMC_ALLOW_MPS=1</code>: in alcuni ambienti Metal può far chiudere il processo.</div>
+                </div>
+                <div class="field"><label for="lora-seed">Seed</label><input id="lora-seed" class="input" type="number" value="42"></div>
+                <div class="field check-field"><label class="check"><input id="lora-mask" type="checkbox" checked> Allena solo sulle risposte dell'assistant</label></div>
+              </div>
+            </div>
+
+            <div id="tiny-fields" class="mode-fields" hidden>
+              <div class="grid grid-3 gap-sm">
+                <div class="field"><label for="tiny-name">Nome output</label><input id="tiny-name" class="input" type="text" value="tiny-llama"></div>
+                <div class="field"><label for="tiny-vocab">Vocabolario</label><input id="tiny-vocab" class="input" type="number" min="300" max="8192" value="1024"></div>
+                <div class="field"><label for="tiny-steps">Step di training</label><input id="tiny-steps" class="input" type="number" min="10" max="10000" value="500"></div>
+                <div class="field"><label for="tiny-bs">Batch size</label><input id="tiny-bs" class="input" type="number" min="1" max="64" value="8"></div>
+                <div class="field"><label for="tiny-lr">Learning rate</label><input id="tiny-lr" class="input" type="number" step="0.0001" value="0.003"></div>
+                <div class="field"><label for="tiny-hidden">Hidden size</label><input id="tiny-hidden" class="input" type="number" min="32" step="32" value="128"></div>
+                <div class="field"><label for="tiny-layers">Layer</label><input id="tiny-layers" class="input" type="number" min="1" max="24" value="4"></div>
+                <div class="field"><label for="tiny-heads">Head attention</label><input id="tiny-heads" class="input" type="number" min="1" max="16" value="4"></div>
+                <div class="field"><label for="tiny-kv">Head KV</label><input id="tiny-kv" class="input" type="number" min="1" max="16" value="2"></div>
+                <div class="field"><label for="tiny-seq">Context length</label><input id="tiny-seq" class="input" type="number" min="32" max="1024" step="32" value="128"></div>
+                <div class="field"><label for="tiny-seed">Seed</label><input id="tiny-seed" class="input" type="number" value="42"></div>
+              </div>
+              <div class="field">
+                <label for="tiny-corpus">Corpus di testo aggiuntivo (opzionale, separa i documenti con una riga vuota)</label>
+                <textarea id="tiny-corpus" class="input" rows="4" placeholder="Testo in italiano per addestrare il tokenizer BPE e il modello…"></textarea>
+              </div>
+              <div class="hint">Il modello parte da zero: la qualità dipende da quanti dati e step usi. Al termine potrai convertirlo in GGUF e provarlo in LM Studio/Ollama.</div>
+            </div>
+
+            <button class="btn btn-primary btn-block" id="train-start-btn" type="button" style="margin-top:14px"><svg class="icon"><use href="#i-bolt"/></svg>Avvia addestramento</button>
+            <div class="hint center" style="margin-top:8px">L'addestramento gira in background su questo computer.</div>
+          </div>
+        </div>
+
+        <div class="section-head"><h2>Job di addestramento</h2><span class="muted small" id="train-jobs-count"></span></div>
+        <div id="train-jobs" class="jobs-stack"></div>
+      </section>
+
+      <!-- ============ WIZARD ============ -->
+      <section class="page" id="page-wizard">
+        <header class="page-head">
+          <div>
+            <h1>Wizard modelli</h1>
+            <p class="page-sub">Procedura guidata passo passo per convertire, addestrare e usare i modelli: scegli l'operazione e lasciati accompagnare fino al risultato.</p>
+          </div>
+          <button class="btn btn-ghost" id="wizard-reset-btn" type="button"><svg class="icon"><use href="#i-refresh"/></svg>Ricomincia</button>
+        </header>
+        <div id="wizard-stepper" class="wizard-stepper"></div>
+        <div id="wizard-body" class="wizard-body"></div>
+      </section>
+
+      <!-- ============ GUIDA ============ -->
+      <section class="page" id="page-guide">
+        <header class="page-head">
+          <div>
+            <h1>Guida</h1>
+            <p class="page-sub">Come funziona LMC, cosa sono GGUF e Modelfile, come usare i modelli con Ollama e LM Studio.</p>
+          </div>
+        </header>
+        <div class="grid grid-2">
+          <div class="card">
+            <div class="card-title">1 · Il formato GGUF</div>
+            <p>GGUF è il formato di file usato da <b>llama.cpp</b>, <b>Ollama</b> e <b>LM Studio</b>. Contiene:</p>
+            <ul class="guide-list">
+              <li><b>Metadati</b> tipizzati: architettura, iperparametri (context length, layer, head…), tokenizer e chat template.</li>
+              <li><b>Tensori</b> (i pesi) in vari formati: F32, F16, BF16 e quantizzazioni come Q8_0, Q4_0, Q4_K_M…</li>
+            </ul>
+            <p>LMC legge il formato con un parser proprio (nessuna dipendenza da llama.cpp) e lo scrive con un writer completo: conversioni F16/Q8_0/Q4_0 e ispezione di modelli anche molto grandi tramite memory-mapping.</p>
+          </div>
+          <div class="card">
+            <div class="card-title">2 · Pipeline di addestramento</div>
+            <ol class="guide-list">
+              <li>Prepara un <b>dataset JSONL</b>: un oggetto per riga con <code>messages</code> (ruoli <code>system</code>, <code>user</code>, <code>assistant</code>).</li>
+              <li><b>Addestra</b>: LoRA su un modello Hugging Face (es. SmolLM2-135M-Instruct o Qwen2.5-0.5B-Instruct) oppure un modello tiny da zero per fare prove veloci.</li>
+              <li>Il risultato è una cartella Hugging Face (<code>~/.lmc/training/&lt;run&gt;/hf_model</code>).</li>
+              <li><b>Converti</b> in GGUF dalla scheda «Crea &amp; Converti» e importa in LM Studio o registra in Ollama.</li>
+              <li>In alternativa, la pagina <b>Wizard</b> guida passo passo in tutte le operazioni sui modelli: conversione, addestramento e uso/gestione di un modello esistente.</li>
+            </ol>
+          </div>
+          <div class="card">
+            <div class="card-title">3 · Usare i modelli in LM Studio</div>
+            <ul class="guide-list">
+              <li>LMC rileva i modelli in <code>~/.lmstudio/models</code> e usa la CLI <code>lms</code>.</li>
+              <li>Il pulsante <b>Importa in LM Studio</b> esegue <code>lms import -y -c --user-repo lmc/&lt;nome&gt; &lt;file.gguf&gt;</code>.</li>
+              <li>Per la chat serve il server locale: scheda Developer → Start Server, oppure pulsante <b>Avvia server</b> in Dashboard.</li>
+              <li>L'API è OpenAI-compatibile su <code>http://127.0.0.1:1234/v1</code>; il caricamento del modello è automatico (JIT) al primo messaggio.</li>
+            </ul>
+          </div>
+          <div class="card">
+            <div class="card-title">4 · Usare i modelli in Ollama</div>
+            <ul class="guide-list">
+              <li>LMC rileva i manifest in <code>~/.ollama/models</code> e il server su <code>http://127.0.0.1:11434</code>.</li>
+              <li>Per registrare un GGUF, LMC genera un <b>Modelfile</b> (<code>FROM</code>, <code>SYSTEM</code>, <code>PARAMETER</code>…) e lancia <code>ollama create &lt;nome&gt; -f Modelfile</code>.</li>
+              <li>Senza CLI Ollama il Modelfile viene comunque salvato: copialo accanto al GGUF ed esegui il comando a mano.</li>
+            </ul>
+          </div>
+          <div class="card">
+            <div class="card-title">5 · Quantizzazioni supportate</div>
+            <table class="table compact-table">
+              <thead><tr><th>Tipo</th><th>Byte/param.</th><th>Uso</th></tr></thead>
+              <tbody>
+                <tr><td class="mono">F32</td><td>4,00</td><td>Massima precisione, file grandi</td></tr>
+                <tr><td class="mono">F16 / BF16</td><td>2,00</td><td>Qualità massima, consigliato per convertire</td></tr>
+                <tr><td class="mono">Q8_0</td><td>≈1,06</td><td>Quasi identico all'originale, metà spazio</td></tr>
+                <tr><td class="mono">Q4_0</td><td>≈0,56</td><td>Molto compatto, perdita percepibile sui modelli piccoli</td></tr>
+              </tbody>
+            </table>
+            <p class="small muted" style="margin-top:10px">Norme e bias (tensori 1D) restano sempre in F32 per stabilità numerica. Le quantizzazioni K-quant (Q4_K_M ecc.) di modelli già pubblicati sono lette e ispezionate ma non generate da LMC.</p>
+          </div>
+          <div class="card">
+            <div class="card-title">6 · API HTTP</div>
+            <p class="small muted">Ogni funzione dell'interfaccia è disponibile via API REST (documentazione interattiva su <a class="link" href="/api/docs" target="_blank">/api/docs</a>):</p>
+            <ul class="guide-list mono small">
+              <li>GET /api/models · GET /api/model/detail?id=…</li>
+              <li>POST /api/chat (streaming NDJSON)</li>
+              <li>POST /api/hf/inspect · POST /api/hf/download</li>
+              <li>POST /api/convert · GET /api/jobs/{id}</li>
+              <li>POST /api/train · GET /api/jobs</li>
+              <li>POST /api/gguf/build (multipart)</li>
+              <li>POST /api/modelfile · POST /api/actions/lmstudio/import · POST /api/actions/ollama/create</li>
+            </ul>
+          </div>
+          <div class="card">
+            <div class="card-title">7 · Problemi comuni</div>
+            <ul class="guide-list">
+              <li><b>La chat non parte con LM Studio</b>: avvia il server locale (Dashboard → Avvia server). Il primo messaggio può richiedere tempo: LM Studio carica il modello.</li>
+              <li><b>Modello locale non chattabile</b>: i GGUF in <code>~/.lmc/exports</code> non sono serviti da nessuno finché non li importi in LM Studio/Ollama o installi <code>llama-cpp-python</code>.</li>
+              <li><b>Errore di architettura in conversione</b>: LMC converte Llama/Mistral, Qwen2/Qwen3 (anche MoE), GPT-2, GPT-J, GPT-NeoX, Falcon, BLOOM, MPT, Phi-2/Phi-3/Phi-4, Gemma 1/2/3, StableLM, OLMo/OLMo2, StarCoder/StarCoder2, Command-R, InternLM2, Baichuan, XVERSE, MiniCPM, Mixtral, Qwen2-MoE, Qwen3-MoE, T5 e BERT. Non sono supportati modelli multimodali, ibridi (Mamba/RWKV) o pesi FP8/quantizzati nel checkpoint.</li>
+              <li><b>Spazio disco</b>: il download di modelli HF e il training richiedono spazio in <code>~/.lmc</code> e nella cache Hugging Face.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ===================== MODALE ISPETTORE ===================== -->
+  <div class="modal-backdrop" id="inspector-modal" hidden>
+    <div class="modal modal-xl" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <div><div class="modal-title" id="inspector-title">Modello</div><div class="modal-sub mono" id="inspector-sub"></div></div>
+        <button class="btn btn-ghost btn-icon" data-close="inspector-modal" title="Chiudi"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="tabs modal-tabs" id="inspector-tabs">
+        <button class="tab active" data-itab="overview">Panoramica</button>
+        <button class="tab" data-itab="hyper">Iperparametri</button>
+        <button class="tab" data-itab="tokenizer">Tokenizer</button>
+        <button class="tab" data-itab="tensors">Tensori</button>
+        <button class="tab" data-itab="metadata">Metadati</button>
+        <button class="tab" data-itab="export">Esporta</button>
+      </div>
+      <div class="modal-body" id="inspector-body"></div>
+      <div class="modal-foot" id="inspector-footer"></div>
+    </div>
+  </div>
+
+  <!-- ===================== MODALE TENSORE ===================== -->
+  <div class="modal-backdrop" id="tensor-modal" hidden>
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <div><div class="modal-title" id="tensor-title">Anteprima tensore</div><div class="modal-sub mono" id="tensor-sub"></div></div>
+        <button class="btn btn-ghost btn-icon" data-close="tensor-modal" title="Chiudi"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="modal-body" id="tensor-body"></div>
+    </div>
+  </div>
+
+  <!-- ===================== MODALE OLLAMA / MODEFILE ===================== -->
+  <div class="modal-backdrop" id="ollama-modal" hidden>
+    <div class="modal modal-lg" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <div><div class="modal-title">Modelfile Ollama</div><div class="modal-sub" id="om-sub"></div></div>
+        <button class="btn btn-ghost btn-icon" data-close="ollama-modal" title="Chiudi"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="om-model-id">
+        <div class="grid grid-2 gap-sm">
+          <div class="field"><label for="om-name">Nome modello Ollama</label><input id="om-name" class="input mono" type="text" placeholder="mio-modello"></div>
+          <div class="field"><label for="om-ctx">num_ctx (0 = default)</label><input id="om-ctx" class="input" type="number" min="0" step="512" value="0"></div>
+        </div>
+        <div class="field"><label for="om-system">System prompt</label><textarea id="om-system" class="input" rows="2" placeholder="Sei un assistente utile…"></textarea></div>
+        <div class="field"><label for="om-template">Template (opzionale, sintassi Go di Ollama)</label><textarea id="om-template" class="input mono" rows="2" placeholder="Lascia vuoto per usare il chat template incorporato nel GGUF"></textarea></div>
+        <div class="grid grid-3 gap-sm">
+          <div class="field"><label for="om-temp">temperature</label><input id="om-temp" class="input" type="number" step="0.05" min="0" max="2" value="0.7"></div>
+          <div class="field"><label for="om-topp">top_p</label><input id="om-topp" class="input" type="number" step="0.05" min="0" max="1" value="0.9"></div>
+          <div class="field"><label for="om-repeat">repeat_penalty</label><input id="om-repeat" class="input" type="number" step="0.05" min="0.5" max="2" value="1.1"></div>
+        </div>
+        <div class="field"><label for="om-preview">Anteprima Modelfile</label><textarea id="om-preview" class="input mono" rows="9" readonly></textarea></div>
+        <div id="om-output" class="output-box mono" hidden></div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-ghost" id="om-apply-btn" type="button"><svg class="icon"><use href="#i-refresh"/></svg>Aggiorna anteprima</button>
+        <button class="btn btn-ghost" id="om-save-btn" type="button"><svg class="icon"><use href="#i-download"/></svg>Salva accanto al GGUF</button>
+        <button class="btn btn-ghost" id="om-copy-btn" type="button"><svg class="icon"><use href="#i-copy"/></svg>Copia</button>
+        <button class="btn btn-primary" id="om-run-btn" type="button"><svg class="icon"><use href="#i-play"/></svg>Crea in Ollama</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== MODALE OUTPUT ===================== -->
+  <div class="modal-backdrop" id="output-modal" hidden>
+    <div class="modal modal-lg" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <div><div class="modal-title" id="output-title">Risultato</div><div class="modal-sub" id="output-sub"></div></div>
+        <button class="btn btn-ghost btn-icon" data-close="output-modal" title="Chiudi"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="modal-body"><pre class="output-pre" id="output-body"></pre></div>
+    </div>
+  </div>
+
+  <div class="toasts" id="toasts"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
