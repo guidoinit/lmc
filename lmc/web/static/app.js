@@ -212,7 +212,7 @@ async function loadDashboard() {
   await ensureConfig();
   try { const r = await api('/api/models'); state.models = r.models || []; $('#nav-models-count').textContent = r.count || ''; } catch (e) { console.warn(e); }
   await loadStatus();
-  renderDashStatus(); renderDashRecent(); renderDashEnv();
+  renderDashStatus(); renderDashRecent(); renderDashEnv(); renderDashGpu();
 }
 function renderDashStatus() {
   const box = $('#dash-status-cards'); if (!box || !state.status) return;
@@ -270,6 +270,63 @@ function renderDashEnv() {
   ];
   box.innerHTML = rows.map(([k, v]) => `<div class="env-item"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('');
   const disk = $('#dash-disk'); if (disk) disk.textContent = `Disco: ${sys.disk_free_human || '—'} liberi su ${sys.disk_total_human || '—'}`;
+}
+function renderDashGpu() {
+  const box = $('#dash-gpu'); if (!box) return;
+  const cfg = state.config || {}; const hw = cfg.hardware;
+  if (!hw) { box.innerHTML = '<div class="empty-inline">Informazioni sull\'accelerazione GPU non disponibili.</div>'; return; }
+  const t = hw.torch || {}; const l = hw.llama_cpp || {}; const tr = hw.training || {};
+  const d = hw.drivers || {}; const mps = hw.mps || {};
+  const devices = hw.devices || [];
+  const vendorLabel = { nvidia: 'NVIDIA', amd: 'AMD', apple: 'Apple', other: 'GPU' };
+  const backendLabel = { cuda: 'CUDA (NVIDIA)', rocm: 'ROCm/HIP (AMD)', mps: 'Metal / MPS (Apple)', cpu: 'Solo CPU' };
+  const badge = (ok, text) => `<span class="badge ${ok ? 'badge-green' : 'badge-neutral'}">${esc(text)}</span>`;
+
+  let torchState = 'non installato';
+  if (t.installed) {
+    const build = t.hip ? `ROCm/HIP ${t.hip}` : (t.cuda ? `CUDA ${t.cuda}` : 'solo CPU');
+    torchState = `PyTorch ${t.version || ''} · ${build}`;
+  }
+  let devHtml = '';
+  if (devices.length) {
+    devHtml = devices.map(dev => {
+      const mem = dev.memory_total ? ` · ${fmtBytes(dev.memory_total)} VRAM` : '';
+      const vend = vendorLabel[dev.vendor] || dev.vendor || 'GPU';
+      const back = dev.backend === 'rocm' ? 'ROCm' : 'CUDA';
+      return `<div class="env-item"><span>GPU ${esc(dev.index)} · ${esc(vend)} ${esc(back)}</span><b>${esc(dev.name || '')}${esc(mem)}</b></div>`;
+    }).join('');
+  } else {
+    const cliGpus = d.nvidia_smi_gpus || [];
+    if (cliGpus.length) {
+      devHtml = cliGpus.map(g => {
+        const mem = g.memory_total ? ` · ${fmtBytes(g.memory_total)} VRAM` : '';
+        return `<div class="env-item"><span>GPU NVIDIA (driver${g.driver ? ' ' + esc(g.driver) : ''})</span><b>${esc(g.name || '')}${esc(mem)} · non usata da PyTorch</b></div>`;
+      }).join('');
+    } else if (mps.available) {
+      devHtml = `<div class="env-item"><span>Apple Silicon (MPS)</span><b>${mps.enabled ? 'attivo' : 'disponibile · disattivato di default (LMC_ALLOW_MPS=1)'}</b></div>`;
+    } else if (d.amd_smi || d.rocm_smi || d.rocminfo || d.amd_kfd) {
+      devHtml = `<div class="env-item"><span>GPU AMD (driver ROCm)</span><b>rilevata ma non usata da PyTorch</b></div>`;
+    } else {
+      devHtml = '<div class="empty-inline">Nessuna GPU NVIDIA/AMD rilevata: LMC usa la CPU.</div>';
+    }
+  }
+  const autoLabel = tr.label || tr.device || 'cpu';
+  let backendText = backendLabel[hw.backend] || hw.backend || 'cpu';
+  if (hw.backend === 'mps' && !mps.enabled) backendText += ' · disattivato di default';
+  let llamaState = 'non installato';
+  if (l.available) llamaState = `${l.gpu_offload ? 'offload GPU attivo' : 'solo CPU'} · n_gpu_layers ${l.n_gpu_layers_default}`;
+  const hints = (hw.hints || []).map(h => `<div class="hint" style="margin-top:6px">${esc(h)}</div>`).join('');
+  box.innerHTML = `
+    <div class="env-grid">
+      <div class="env-item"><span>PyTorch</span><b>${esc(torchState)}</b></div>
+      <div class="env-item"><span>Addestramento (auto)</span><b>${esc(autoLabel)}</b></div>
+      <div class="env-item"><span>Backend GPU</span><b>${esc(backendText)}</b></div>
+      <div class="env-item"><span>llama-cpp-python</span><b>${esc(llamaState)}</b></div>
+    </div>
+    <div class="env-grid" style="margin-top:8px;grid-template-columns:1fr">${devHtml}</div>
+    <div class="hint" style="margin-top:10px">${badge(!!(t.cuda_available && t.device_count), (t.cuda_available && t.device_count) ? 'Accelerazione GPU pronta per il training' : 'Training su CPU')} ${l.available ? badge(!!l.gpu_offload, l.gpu_offload ? 'llama.cpp con GPU' : 'llama.cpp su CPU') : ''}</div>
+    ${tr.note ? `<div class="banner banner-info" style="margin-top:10px">${icon('alert')}<span>${esc(tr.note)}</span></div>` : ''}
+    ${hints}`;
 }
 
 /* ==========================================================================
@@ -556,7 +613,12 @@ function renderChatBackendHint() {
   if (mode === 'auto') el.textContent = 'Sceglie il backend in base all\'origine del modello.';
   else if (mode === 'lmstudio') el.textContent = `API OpenAI su ${b ? b.lmstudio.host : 'http://127.0.0.1:1234'}`;
   else if (mode === 'ollama') el.textContent = `API Ollama su ${b ? b.ollama.host : 'http://127.0.0.1:11434'}`;
-  else if (mode === 'llama_cpp') el.textContent = (cfg.capabilities && cfg.capabilities.llama_cpp) ? 'Inferenza GGUF diretta con llama-cpp-python.' : 'llama-cpp-python non installato: pip install llama-cpp-python';
+  else if (mode === 'llama_cpp') {
+    const l = (cfg.hardware && cfg.hardware.llama_cpp) || {};
+    let txt = (cfg.capabilities && cfg.capabilities.llama_cpp) ? 'Inferenza GGUF diretta con llama-cpp-python.' : 'llama-cpp-python non installato: pip install llama-cpp-python';
+    if (l.available) txt += l.gpu_offload ? ' Accelerazione GPU attiva (offload automatico dei layer).' : ' Build senza supporto GPU: inferenza su CPU.';
+    el.textContent = txt;
+  }
 }
 function renderChatBanner() {
   const el = $('#chat-banner'); if (!el) return;
@@ -638,13 +700,19 @@ async function sendChat() {
   renderChatMessages(true);
   const ctrl = new AbortController();
   state.chat.abort = ctrl; state.chat.streaming = true; updateChatControls();
+  const params = {
+    temperature: parseFloat($('#chat-temp').value), top_p: parseFloat($('#chat-topp').value),
+    max_tokens: parseInt($('#chat-maxtok').value, 10) || 512,
+  };
+  const ngpuRaw = $('#chat-ngpu') ? $('#chat-ngpu').value.trim() : '';
+  if (ngpuRaw !== '') {
+    const ngpu = parseInt(ngpuRaw, 10);
+    if (!isNaN(ngpu)) { params.n_gpu_layers = ngpu; params.num_gpu = ngpu; }
+  }
   const body = {
     model_id: modelId, backend: state.chat.backend, system: $('#chat-system').value,
     messages: [...history, { role: 'user', content: text }],
-    params: {
-      temperature: parseFloat($('#chat-temp').value), top_p: parseFloat($('#chat-topp').value),
-      max_tokens: parseInt($('#chat-maxtok').value, 10) || 512,
-    },
+    params,
   };
   try {
     const res = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctrl.signal });
@@ -1255,7 +1323,8 @@ function startTraining() {
       base_model: val('lora-base').trim(), epochs: intVal('lora-epochs', 1), max_steps: intVal('lora-maxsteps', 0),
       lr: floatVal('lora-lr', 0.0002), batch_size: intVal('lora-bs', 1), grad_accum: intVal('lora-ga', 4),
       max_seq_len: intVal('lora-seq', 512), lora_r: intVal('lora-r', 16), lora_alpha: intVal('lora-alpha', 32),
-      device: val('lora-device') || 'auto', seed: intVal('lora-seed', 42), mask_prompt: $('#lora-mask').checked,
+      device: val('lora-device') || 'auto', dtype: val('lora-dtype') || 'float32',
+      seed: intVal('lora-seed', 42), mask_prompt: $('#lora-mask').checked,
     };
     if (!payload.base_model) { toast('Indica il modello base per la LoRA', 'error'); return; }
     if (!dataset_text.trim()) { toast('Inserisci o carica un dataset JSONL', 'error'); return; }
@@ -2488,7 +2557,22 @@ function bindStaticEvents() {
   document.addEventListener('change', handleWizardChange);
 
   // Dashboard
-  $('#dash-refresh-btn').addEventListener('click', async () => { await loadModels(true); await loadStatus(); await ensureConfig(true); renderDashStatus(); renderDashRecent(); renderDashEnv(); toast('Dashboard aggiornata', 'success', 1800); });
+  $('#dash-refresh-btn').addEventListener('click', async () => {
+    await loadModels(true); await loadStatus(); await ensureConfig(true);
+    try { const hw = await api('/api/hardware?refresh=1'); if (state.config) state.config.hardware = hw; } catch (e) { console.warn(e); }
+    renderDashStatus(); renderDashRecent(); renderDashEnv(); renderDashGpu();
+    toast('Dashboard aggiornata', 'success', 1800);
+  });
+  const gpuBtn = $('#dash-gpu-refresh');
+  if (gpuBtn) gpuBtn.addEventListener('click', async () => {
+    gpuBtn.disabled = true;
+    try {
+      const hw = await api('/api/hardware?refresh=1');
+      if (state.config) state.config.hardware = hw;
+      renderDashGpu(); toast('Stato GPU aggiornato', 'success', 1600);
+    } catch (e) { toast(e.message, 'error'); }
+    gpuBtn.disabled = false;
+  });
 
   // Modelli
   $('#models-refresh-btn').addEventListener('click', async () => { await loadModels(true); await loadStatus(true); toast('Elenco modelli aggiornato', 'success', 1800); });
@@ -2507,7 +2591,9 @@ function bindStaticEvents() {
   $('#chat-clear-params').addEventListener('click', () => {
     $('#chat-temp').value = '0.7'; $('#chat-temp-val').textContent = '0.7';
     $('#chat-topp').value = '0.9'; $('#chat-topp-val').textContent = '0.9';
-    $('#chat-maxtok').value = '512'; $('#chat-system').value = '';
+    $('#chat-maxtok').value = '512';
+    if ($('#chat-ngpu')) $('#chat-ngpu').value = '';
+    $('#chat-system').value = '';
   });
   $('#chat-form').addEventListener('submit', (e) => { e.preventDefault(); sendChat(); });
   $('#chat-input').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChat(); } });

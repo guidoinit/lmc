@@ -19,7 +19,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from . import config
+from . import config, hardware
 from .gguf import parse_size_label
 from .jobs import JobContext
 from .modelfile import sanitize_model_name
@@ -447,26 +447,13 @@ def _train_lora(ctx: JobContext, req: dict) -> dict:
     ctx.log(f"Modello caricato in {time.time() - t0:.1f}s | parametri totali: {n_total:,} ({parse_size_label(n_total)})")
 
     dev_pref = str(req.get("device") or "auto").lower()
-    mps_available = bool(getattr(torch.backends, "mps", None) and torch.backends.mps.is_available())
-    # MPS su alcuni Mac/ambienti (Metal compiler non disponibile) può far abortire l'intero
-    # processo con SIGABRT: di default usiamo CUDA se presente, altrimenti CPU.
-    allow_mps = os.environ.get("LMC_ALLOW_MPS", "").strip().lower() in ("1", "true", "yes", "on")
-    if dev_pref == "auto":
-        device = "cuda" if torch.cuda.is_available() else "cpu"
-    else:
-        device = dev_pref
-    if device == "mps":
-        if not mps_available:
-            device = "cpu"
-        elif not allow_mps:
-            ctx.log("MPS non usato per stabilità (in alcuni ambienti Metal causa l'arresto del processo): uso CPU. "
-                    "Imposta LMC_ALLOW_MPS=1 per forzarlo.")
-            device = "cpu"
-    if device == "cuda" and not torch.cuda.is_available():
-        device = "cpu"
-    if device not in ("cpu", "cuda", "mps"):
-        device = "cpu"
-    ctx.log(f"Device di addestramento: {device} | dtype: {dtype_name}")
+    # auto: CUDA (NVIDIA) o ROCm/HIP (AMD, esposto come torch.cuda) se visibili,
+    # altrimenti CPU. MPS resta disattivato di default per stabilità.
+    resolved = hardware.resolve_device(dev_pref)
+    device = resolved["device"]
+    if resolved.get("note"):
+        ctx.log(resolved["note"])
+    ctx.log(f"Device di addestramento: {resolved['label']} | dtype: {dtype_name}")
     model.to(device)
     model.config.use_cache = False
 
@@ -565,7 +552,12 @@ def _train_lora(ctx: JobContext, req: dict) -> dict:
         merge_error = f"{type(e).__name__}: {e}"
         ctx.log(f"ATTENZIONE: merge non riuscito ({merge_error}). Resta disponibile l'adapter LoRA.")
         hf_dir = None
-    if device == "mps":
+    if str(device).startswith("cuda"):
+        try:
+            torch.cuda.empty_cache()
+        except Exception:
+            pass
+    elif device == "mps":
         try:
             torch.mps.empty_cache()
         except Exception:
@@ -578,6 +570,8 @@ def _train_lora(ctx: JobContext, req: dict) -> dict:
         "steps": total_steps, "epochs": epochs, "final_loss": round(final_loss, 4),
         "first_loss": round(losses[0], 4), "losses": [round(x, 4) for x in losses[:200]],
         "trainable_params": n_train, "total_params": n_total, "device": device, "dtype": dtype_name,
+        "device_label": resolved["label"], "device_name": resolved.get("name"),
+        "device_backend": resolved.get("backend"),
         "lora_r": lora_r, "lora_alpha": lora_alpha, "target_modules": targets,
         "dataset_examples": len(samples), "max_seq_len": max_seq_len, "merge_error": merge_error,
         "elapsed_seconds": elapsed, "convertible": bool(hf_dir),

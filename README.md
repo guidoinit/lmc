@@ -16,11 +16,11 @@ LMC non è un modello linguistico: è lo strumento che ti permette di costruire,
 
 | Area | Cosa puoi fare |
 |---|---|
-| **Addestra / istruisci** | Fine-tuning **LoRA** di un modello causale Hugging Face (locale o dall'Hub) con un dataset JSONL in formato chat; oppure **modello demo da zero** (mini-Llama + tokenizer BPE) addestrato in pochi secondi su CPU. |
+| **Addestra / istruisci** | Fine-tuning **LoRA** di un modello causale Hugging Face (locale o dall'Hub) con un dataset JSONL in formato chat, su **GPU NVIDIA (CUDA)** o **AMD (ROCm/HIP)** con fallback CPU; oppure **modello demo da zero** (mini-Llama + tokenizer BPE) addestrato in pochi secondi su CPU. |
 | **Crea formati compatibili** | Conversione **Hugging Face → GGUF** di un'ampia gamma di architetture transformer (Llama/Mistral, Qwen2/Qwen3, GPT-2, GPT-J, GPT-NeoX, Falcon, BLOOM, MPT, Phi-2/Phi-3/Phi-4, Gemma 1/2/3, StableLM, OLMo/OLMo2, StarCoder/StarCoder2, Command-R, InternLM2, Baichuan, XVERSE, MiniCPM, Mixtral, Qwen2-MoE, Qwen3-MoE, T5, BERT) con quantizzazione **F16, F32, BF16, Q8_0, Q4_0**; download di modelli dall'Hub; **GGUF Builder** per creare file GGUF personalizzati con metadati tipizzati e tensori da `.npz`. |
 | **Esporta e registra** | Generazione di **Modelfile** Ollama, salvataggio sidecar accanto al GGUF, **import automatico in LM Studio** (`lms import`) e **creazione in Ollama** (`ollama create`). |
 | **Leggi i formati** | Registro unificato dei modelli (LM Studio, Ollama, cartelle locali) e **ispettore GGUF**: metadati, iperparametri, tokenizer, chat template, elenco tensori con **anteprima dequantizzata** (F32/F16/BF16/Q8_0/Q4_0). |
-| **Interroga i modelli** | **Chat web in streaming** verso LM Studio (API OpenAI-compatibile), Ollama (`/api/chat`) o direttamente su GGUF con `llama-cpp-python` (opzionale). |
+| **Interroga i modelli** | **Chat web in streaming** verso LM Studio (API OpenAI-compatibile), Ollama (`/api/chat`, con `num_gpu`/`main_gpu` opzionali) o direttamente su GGUF con `llama-cpp-python` (opzionale, **offload GPU automatico** con CUDA/ROCm/Metal). |
 | **Wizard guidato** | Procedura passo passo per le operazioni sui modelli: **Converti in GGUF** (cartella locale, download dall'Hub, validazione, quantizzazione, avanzamento live, azioni finali), **Addestra** (LoRA o tiny con dataset, riepilogo, job live, conversione guidata del risultato) e **Usa o gestisci** (scegli un modello GGUF o una cartella Hugging Face: ispeziona, chat, importa in LM Studio, Modelfile/Ollama, copia percorso, elimina export e **Continua ad addestrare** con un nuovo fine-tuning LoRA). Stepper cliccabile, log in tempo reale e collegamenti diretti alle pagine avanzate. |
 | **Interfaccia web** | Single-page app in italiano (FastAPI + HTML/CSS/JS senza dipendenze esterne): Dashboard, Wizard, Modelli, Chat, Crea & Converti, Addestra, Guida. |
 | **CLI e API** | Comandi `python -m lmc ...` e API REST documentata su `/api/docs`. |
@@ -52,6 +52,41 @@ Opzionale, per interrogare i GGUF locali senza LM Studio/Ollama:
 ```bash
 pip install llama-cpp-python
 ```
+
+### Accelerazione GPU (NVIDIA CUDA / AMD ROCm)
+
+LMC usa la GPU per l'**addestramento LoRA** (tramite PyTorch) e per l'**inferenza diretta GGUF** (tramite `llama-cpp-python` con `n_gpu_layers`). LM Studio e Ollama gestiscono l'offload GPU nelle proprie impostazioni; per Ollama LMC può passare anche `num_gpu`/`main_gpu` tra i parametri della chat.
+
+**NVIDIA (CUDA)**
+
+1. Installa i driver NVIDIA aggiornati.
+2. Installa PyTorch con CUDA: su Linux/Windows la wheel `pip install torch` di solito include CUDA; in alternativa scegli la build CUDA dal selettore ufficiale su <https://pytorch.org/get-started/locally/>.
+3. Per l'inferenza diretta ricompila `llama-cpp-python` con CUDA:
+
+```bash
+CMAKE_ARGS="-DGGML_CUDA=on" pip install llama-cpp-python --upgrade --force-reinstall --no-cache-dir
+```
+
+**AMD (ROCm / HIP)**
+
+1. Installa ROCm e i driver per la tua GPU (ufficialmente Linux; il supporto su Windows dipende dalla build).
+2. Installa PyTorch ROCm dal selettore su <https://pytorch.org/get-started/locally/> (es. `pip install torch --index-url https://download.pytorch.org/whl/rocmX.Y`, usando la versione ROCm corretta per il tuo sistema).
+3. Per l'inferenza diretta ricompila `llama-cpp-python` con HIP, indicando il target gfx della tua GPU (es. `gfx1100` per Radeon RX 7000):
+
+```bash
+CMAKE_ARGS="-DGGML_HIP=on -DAMDGPU_TARGETS=gfx1100" pip install llama-cpp-python --upgrade --force-reinstall --no-cache-dir
+```
+
+PyTorch espone le GPU AMD ROCm tramite la stessa API `torch.cuda` delle NVIDIA: in LMC il device `auto` sceglie CUDA/ROCm se disponibile, altrimenti CPU; puoi forzare `cpu`, `cuda`, `cuda:N` o `rocm` nel campo Device di Addestra (o nel campo `device` dell'API `/api/train`). Su GPU scegli `float16`/`bfloat16` come dtype per ridurre la VRAM.
+
+Verifica in qualsiasi momento da Dashboard → **Accelerazione GPU** oppure:
+
+```bash
+python -m lmc hardware          # riepilogo leggibile
+python -m lmc hardware --json   # dettagli completi
+```
+
+Per l'inferenza diretta il numero di layer su GPU è automatico: `-1` (tutti) se `llama-cpp-python` è compilato con CUDA/ROCm/Metal, `0` (CPU) altrimenti. Puoi forzarlo con `LMC_N_GPU_LAYERS=N`, con il campo «GPU layers» nella Chat o con `params.n_gpu_layers` nell'API. Se il caricamento GPU fallisce, LMC ripiega automaticamente sulla CPU.
 
 ---
 
@@ -137,7 +172,7 @@ Per un fine-tuning reale: in **Addestra** scegli **LoRA su modello HF**, indica 
   - `{"instruction":"...","input":"...","output":"..."}`
   - `{"text":"..."}` (completamento)
   - `{"conversations":[{"from":"human","value":"..."},{"from":"gpt","value":"..."}]}` (ShareGPT)
-- **LoRA** (`mode="lora"`): carica tokenizer e modello (`AutoTokenizer`/`AutoModelForCausalLM`), applica LoRA con `peft` ai moduli lineari (`q/k/v/o_proj`, `gate/up/down_proj` o equivalenti), addestra con un loop PyTorch esplicito (AdamW, warmup + coseno, gradient clipping, gradient accumulation, device auto/cpu/mps/cuda). Il **masking del prompt** limita la loss ai turni dell'assistant: usa `return_assistant_tokens_mask` quando il chat template contiene `{% generation %}`, altrimenti ripiega su un calcolo a offset dei caratteri. Al termine salva l'adapter (`adapter/`) e il modello con LoRA fusa (`hf_model/`).
+- **LoRA** (`mode="lora"`): carica tokenizer e modello (`AutoTokenizer`/`AutoModelForCausalLM`), applica LoRA con `peft` ai moduli lineari (`q/k/v/o_proj`, `gate/up/down_proj` o equivalenti), addestra con un loop PyTorch esplicito (AdamW, warmup + coseno, gradient clipping, gradient accumulation, device auto/cpu/cuda/cuda:N/rocm/mps; `auto` preferisce CUDA NVIDIA o ROCm/HIP AMD se visibili, altrimenti CPU). Il **masking del prompt** limita la loss ai turni dell'assistant: usa `return_assistant_tokens_mask` quando il chat template contiene `{% generation %}`, altrimenti ripiega su un calcolo a offset dei caratteri. Al termine salva l'adapter (`adapter/`) e il modello con LoRA fusa (`hf_model/`).
 - **Da zero / tiny** (`mode="tiny"`): addestra un tokenizer BPE byte-level (con pre-tokenizzazione regex GPT-2, così la tokenizzazione coincide con `tokenizer.ggml.pre="gpt-2"` di llama.cpp) e un piccolo `LlamaForCausalLM` (default: hidden 128, 4 layer, 4 head, 2 KV, ctx 128, vocab 1024) su CPU in pochi secondi. Ogni conversazione/corpus è una sequenza di training a sé (niente concatenazione a blocchi). Il file `lmc_meta.json` salvato nella cartella HF fa sì che la conversione usi automaticamente il pre-tokenizer corretto.
 - **Job in background** (`lmc/jobs.py`): i task di training, conversione e download girano in thread separati con avanzamento, log, risultato e **annullamento** cooperativo; l'interfaccia li segue via polling.
 
@@ -148,8 +183,8 @@ Per un fine-tuning reale: in **Addestra** scegli **LoRA su modello HF**, indica 
 | Backend | Come viene usato |
 |---|---|
 | **LM Studio** | API OpenAI-compatibile `POST /v1/chat/completions` (streaming SSE, `stream_options.include_usage`). Il caricamento del modello è JIT al primo messaggio. Import via `lms import -y -c --user-repo lmc/<nome> <file>`, avvio server via `lms server start`, elenco via `lms ls --json` (fallback: scansione di `~/.lmstudio/models`). |
-| **Ollama** | `POST /api/chat` (streaming NDJSON). Scoperta da `~/.ollama/models/manifests` (con lettura del blob GGUF per i metadati) e da `GET /api/tags`; registrazione via `ollama create <nome> -f Modelfile`. |
-| **llama-cpp-python** (opzionale) | Inferenza diretta sul file GGUF (con fallback a completamento testuale se il modello non ha chat template). |
+| **Ollama** | `POST /api/chat` (streaming NDJSON). Scoperta da `~/.ollama/models/manifests` (con lettura del blob GGUF per i metadati) e da `GET /api/tags`; registrazione via `ollama create <nome> -f Modelfile`. Parametri GPU opzionali: `num_gpu` (layer su GPU, `-1` = tutti) e `main_gpu`. |
+| **llama-cpp-python** (opzionale) | Inferenza diretta sul file GGUF (con fallback a completamento testuale se il modello non ha chat template). Offload GPU automatico (`n_gpu_layers=-1`) se la libreria è compilata con CUDA/ROCm/Metal; configurabile con `LMC_N_GPU_LAYERS`, campo «GPU layers» in Chat o `params.n_gpu_layers`; fallback CPU se il caricamento GPU fallisce. |
 | **Locale** | I GGUF in `~/.lmc/exports` sono gestiti da LMC (ispezione, Modelfile, import, eliminazione). Per la chat serve LM Studio/Ollama oppure `llama-cpp-python`. |
 
 ### Modelfile Ollama (`lmc/modelfile.py`)
@@ -168,6 +203,8 @@ Genera `FROM`, `SYSTEM`, `TEMPLATE` (opzionale), `PARAMETER temperature/top_p/re
 | `OLLAMA_MODELS_DIR` | `~/.ollama/models` | Cartella modelli Ollama |
 | `LMC_MODEL_DIRS` | — | Cartelle aggiuntive da scansionare per `.gguf` (separate da `:`) |
 | `LMC_MAX_UPLOAD_MB` | `512` | Dimensione massima upload `.npz` nel builder |
+| `LMC_N_GPU_LAYERS` | auto (`-1` con GPU, `0` senza) | Layer di `llama-cpp-python` da offloadare sulla GPU (`-1` = tutti, `0` = CPU) |
+| `LMC_ALLOW_MPS` | disattivato | Imposta `1` per usare Apple Silicon MPS nell'addestramento (sperimentale) |
 | `HF_TOKEN` | — | Token Hugging Face per repo gated (opzionale) |
 
 ---
@@ -191,6 +228,7 @@ lmc/
 │   ├── hf_tokenizer.py        # tokenizer HF (BPE, SentencePiece, T5, WordPiece) → metadati GGUF
 │   ├── hf_hub.py              # download modelli dall'Hub con controllo spazio
 │   ├── training.py            # dataset JSONL, masking, training LoRA e tiny
+│   ├── hardware.py            # rilevamento GPU NVIDIA CUDA / AMD ROCm / Apple MPS e scelta device
 │   ├── pipeline.py            # job di conversione e GGUF Builder
 │   ├── registry.py            # scoperta modelli LM Studio / Ollama / locali + dettagli
 │   ├── backends.py            # chat streaming: LM Studio, Ollama, llama-cpp-python
@@ -201,7 +239,7 @@ lmc/
 │   └── web/
 │       ├── app.py             # API FastAPI
 │       └── static/            # index.html, styles.css, app.js (SPA in italiano)
-└── tests/                     # 40 test pytest (GGUF, conversione, architetture, training, API, wizard)
+└── tests/                     # 51 test pytest (GGUF, conversione, architetture, training, GPU/hardware, API, wizard)
 ```
 
 ---
@@ -212,7 +250,8 @@ Documentazione interattiva (Swagger): `http://127.0.0.1:8765/api/docs`.
 
 | Metodo e percorso | Descrizione |
 |---|---|
-| `GET /api/config` | Configurazione, versioni dipendenze, capability, spazio disco |
+| `GET /api/config` | Configurazione, versioni dipendenze, capability, spazio disco, stato `hardware` (GPU) |
+| `GET /api/hardware?refresh=1` | Rilevamento GPU NVIDIA/AMD (CUDA/ROCm), MPS, driver, offload `llama-cpp-python` e suggerimenti |
 | `GET /api/status` | Stato backend (LM Studio, Ollama, llama.cpp) e contatori |
 | `GET /api/models?refresh=1` | Elenco modelli (LM Studio, Ollama, locali) |
 | `GET /api/model/detail?id=…` | Riepilogo GGUF completo (metadati, tokenizer, tensori) |
@@ -253,6 +292,7 @@ python -m lmc serve [--host 127.0.0.1 --port 8765]   # avvia l'interfaccia web
 python -m lmc models [--json]                       # elenca i modelli scoperti
 python -m lmc inspect modello.gguf [--json] [--tensors N]
 python -m lmc convert cartella_hf modello.gguf --quant Q8_0 [--name "Nome"] [--pre-type qwen2]
+python -m lmc hardware [--json]                     # GPU NVIDIA/AMD e stato accelerazione CUDA/ROCm/MPS
 python -m lmc modelfile modello.gguf [--name nome-ollama] [--system "Sei utile."]
 ```
 

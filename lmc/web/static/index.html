@@ -125,6 +125,14 @@
             <div id="dash-env" class="env-grid"><div class="empty-inline">Caricamento…</div></div>
           </div>
         </div>
+
+        <div class="card" style="margin-top:16px">
+          <div class="card-head">
+            <div class="card-title">Accelerazione GPU — NVIDIA CUDA / AMD ROCm</div>
+            <button class="btn btn-ghost btn-sm" id="dash-gpu-refresh" type="button"><svg class="icon"><use href="#i-refresh"/></svg>Rileva GPU</button>
+          </div>
+          <div id="dash-gpu"><div class="empty-inline">Rilevamento GPU…</div></div>
+        </div>
       </section>
 
       <!-- ============ MODELLI ============ -->
@@ -212,6 +220,11 @@
             <div class="field">
               <label for="chat-maxtok">Max token risposta</label>
               <input id="chat-maxtok" class="input" type="number" min="16" max="8192" step="16" value="512">
+            </div>
+            <div class="field">
+              <label for="chat-ngpu">GPU layers (llama-cpp · num_gpu Ollama)</label>
+              <input id="chat-ngpu" class="input" type="number" min="-1" step="1" placeholder="auto (tutti se GPU disponibile)">
+              <div class="hint">-1 = tutti i layer su GPU · 0 = CPU · vuoto = auto. LM Studio ignora questo valore (usa le sue impostazioni GPU).</div>
             </div>
             <div class="chat-side-actions">
               <button class="btn btn-ghost btn-sm" id="chat-clear-params" type="button">Reimposta parametri</button>
@@ -445,8 +458,12 @@
                 <div class="field"><label for="lora-r">LoRA r</label><input id="lora-r" class="input" type="number" min="1" max="256" value="16"></div>
                 <div class="field"><label for="lora-alpha">LoRA alpha</label><input id="lora-alpha" class="input" type="number" min="1" max="512" value="32"></div>
                 <div class="field"><label for="lora-device">Device</label>
-                  <select id="lora-device" class="input"><option value="auto">Auto (CUDA se disponibile, altrimenti CPU)</option><option value="cpu">CPU</option><option value="mps">Apple Silicon (MPS) — sperimentale</option><option value="cuda">CUDA</option></select>
-                  <div class="hint">Per stabilità MPS viene usato solo impostando <code>LMC_ALLOW_MPS=1</code>: in alcuni ambienti Metal può far chiudere il processo.</div>
+                  <select id="lora-device" class="input"><option value="auto">Auto (NVIDIA CUDA / AMD ROCm se disponibili, altrimenti CPU)</option><option value="cpu">CPU</option><option value="cuda">NVIDIA CUDA</option><option value="rocm">AMD ROCm / HIP</option><option value="mps">Apple Silicon (MPS) — sperimentale</option></select>
+                  <div class="hint">Per NVIDIA/AMD servono i driver e PyTorch con CUDA/ROCm (vedi Dashboard → Accelerazione GPU). Per stabilità MPS viene usato solo impostando <code>LMC_ALLOW_MPS=1</code>.</div>
+                </div>
+                <div class="field"><label for="lora-dtype">Precisione (dtype)</label>
+                  <select id="lora-dtype" class="input"><option value="float32">float32 (default, stabile su CPU)</option><option value="float16">float16 (consigliato su GPU NVIDIA/AMD)</option><option value="bfloat16">bfloat16 (GPU recenti)</option></select>
+                  <div class="hint">Su GPU riduce l'uso di VRAM e velocizza; su CPU lascia float32.</div>
                 </div>
                 <div class="field"><label for="lora-seed">Seed</label><input id="lora-seed" class="input" type="number" value="42"></div>
                 <div class="field check-field"><label class="check"><input id="lora-mask" type="checkbox" checked> Allena solo sulle risposte dell'assistant</label></div>
@@ -555,7 +572,17 @@
             <p class="small muted" style="margin-top:10px">Norme e bias (tensori 1D) restano sempre in F32 per stabilità numerica. Le quantizzazioni K-quant (Q4_K_M ecc.) di modelli già pubblicati sono lette e ispezionate ma non generate da LMC.</p>
           </div>
           <div class="card">
-            <div class="card-title">6 · API HTTP</div>
+            <div class="card-title">6 · Accelerazione GPU (NVIDIA CUDA / AMD ROCm)</div>
+            <p>LMC usa la GPU per l'<b>addestramento LoRA</b> (PyTorch) e per l'<b>inferenza diretta GGUF</b> (llama-cpp-python). LM Studio e Ollama gestiscono la GPU con le proprie impostazioni; via API LMC può passare <code>num_gpu</code> a Ollama.</p>
+            <ul class="guide-list">
+              <li><b>NVIDIA (CUDA)</b>: driver NVIDIA aggiornati e PyTorch con CUDA (su Linux/Windows la wheel <code>pip install torch</code> di solito include CUDA; in alternativa scegli la build CUDA dal selettore su <a class="link" href="https://pytorch.org/get-started/locally/" target="_blank" rel="noopener">pytorch.org</a>).</li>
+              <li><b>AMD (ROCm/HIP)</b>: GPU supportata + ROCm installato (ufficialmente Linux; su Windows il supporto dipende dalla build) e PyTorch ROCm dal selettore su pytorch.org (wheel con <code>--index-url https://download.pytorch.org/whl/rocmX.Y</code>).</li>
+              <li><b>llama-cpp-python con GPU</b>: ricompilalo con <code>CMAKE_ARGS="-DGGML_CUDA=on" pip install llama-cpp-python --upgrade --force-reinstall --no-cache-dir</code> per NVIDIA, oppure <code>CMAKE_ARGS="-DGGML_HIP=on -DAMDGPU_TARGETS=gfx1100" ...</code> per AMD (usa il target gfx della tua GPU).</li>
+              <li><b>Verifica</b>: comando <code>python -m lmc hardware</code> oppure card «Accelerazione GPU» in Dashboard. In Addestra scegli Device <b>Auto</b>, <b>CUDA</b> o <b>ROCm</b>; per llama-cpp-python il numero di layer è automatico (<code>LMC_N_GPU_LAYERS</code>, default -1 = tutti se la build supporta la GPU).</li>
+            </ul>
+          </div>
+          <div class="card">
+            <div class="card-title">7 · API HTTP</div>
             <p class="small muted">Ogni funzione dell'interfaccia è disponibile via API REST (documentazione interattiva su <a class="link" href="/api/docs" target="_blank">/api/docs</a>):</p>
             <ul class="guide-list mono small">
               <li>GET /api/models · GET /api/model/detail?id=…</li>
@@ -564,16 +591,18 @@
               <li>POST /api/convert · GET /api/jobs/{id}</li>
               <li>POST /api/train · GET /api/jobs</li>
               <li>POST /api/gguf/build (multipart)</li>
+              <li>GET /api/hardware (GPU NVIDIA/AMD e stato accelerazione)</li>
               <li>POST /api/modelfile · POST /api/actions/lmstudio/import · POST /api/actions/ollama/create</li>
             </ul>
           </div>
           <div class="card">
-            <div class="card-title">7 · Problemi comuni</div>
+            <div class="card-title">8 · Problemi comuni</div>
             <ul class="guide-list">
               <li><b>La chat non parte con LM Studio</b>: avvia il server locale (Dashboard → Avvia server). Il primo messaggio può richiedere tempo: LM Studio carica il modello.</li>
               <li><b>Modello locale non chattabile</b>: i GGUF in <code>~/.lmc/exports</code> non sono serviti da nessuno finché non li importi in LM Studio/Ollama o installi <code>llama-cpp-python</code>.</li>
               <li><b>Errore di architettura in conversione</b>: LMC converte Llama/Mistral, Qwen2/Qwen3 (anche MoE), GPT-2, GPT-J, GPT-NeoX, Falcon, BLOOM, MPT, Phi-2/Phi-3/Phi-4, Gemma 1/2/3, StableLM, OLMo/OLMo2, StarCoder/StarCoder2, Command-R, InternLM2, Baichuan, XVERSE, MiniCPM, Mixtral, Qwen2-MoE, Qwen3-MoE, T5 e BERT. Non sono supportati modelli multimodali, ibridi (Mamba/RWKV) o pesi FP8/quantizzati nel checkpoint.</li>
               <li><b>Spazio disco</b>: il download di modelli HF e il training richiedono spazio in <code>~/.lmc</code> e nella cache Hugging Face.</li>
+              <li><b>La GPU non viene usata</b>: controlla <code>python -m lmc hardware</code>. Se PyTorch è «solo CPU» reinstalla la build CUDA/ROCm; se llama-cpp-python ha offload «no» va ricompilato con CUDA/HIP; per Ollama/LM Studio imposta l'offload GPU nelle rispettive impostazioni.</li>
             </ul>
           </div>
         </div>

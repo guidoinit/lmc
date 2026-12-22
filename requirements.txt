@@ -18,3 +18,9 @@ safetensors>=0.4
 
 # Opzionale: inferenza GGUF diretta senza LM Studio/Ollama
 # llama-cpp-python>=0.2.90
+
+# Accelerazione GPU (vedi README, sezione "Accelerazione GPU"):
+# - NVIDIA: PyTorch con CUDA (dal selettore su pytorch.org) e llama-cpp-python
+#   ricompilato con CMAKE_ARGS="-DGGML_CUDA=on"
+# - AMD: PyTorch ROCm (dal selettore su pytorch.org) e llama-cpp-python
+#   ricompilato con CMAKE_ARGS="-DGGML_HIP=on -DAMDGPU_TARGETS=<gfx...>"

@@ -16,7 +16,7 @@ from typing import Any, Iterator
 
 import httpx
 
-from . import config
+from . import config, hardware
 from . import registry
 
 _READ_TIMEOUT = httpx.Timeout(connect=5.0, read=600.0, write=30.0, pool=5.0)
@@ -79,6 +79,18 @@ def ollama_chat(model: str, messages: list[dict], params: dict) -> Iterator[dict
         options["num_ctx"] = int(params["num_ctx"])
     if params.get("seed") is not None:
         options["seed"] = int(params["seed"])
+    # Accelerazione GPU gestita da Ollama: num_gpu = layer da mandare alla GPU
+    # (default automatico di Ollama; -1 = tutti), main_gpu = GPU principale.
+    if params.get("num_gpu") is not None:
+        try:
+            options["num_gpu"] = int(params["num_gpu"])
+        except (TypeError, ValueError):
+            pass
+    if params.get("main_gpu") is not None:
+        try:
+            options["main_gpu"] = int(params["main_gpu"])
+        except (TypeError, ValueError):
+            pass
     payload = {"model": model, "messages": messages, "stream": True, "options": options}
     try:
         with httpx.stream("POST", f"{config.OLLAMA_HOST}/api/chat", json=payload, timeout=_READ_TIMEOUT) as r:
@@ -183,22 +195,51 @@ def lmstudio_chat(model: str, messages: list[dict], params: dict) -> Iterator[di
 _llama_cache: dict[str, Any] = {}
 
 
-def _get_llama(path: str, n_ctx: int):
+def _llama_n_gpu_layers(params: dict | None = None) -> int:
+    """Layer da offloadare sulla GPU per llama-cpp-python.
+
+    Ordine di precedenza: parametro della richiesta (n_gpu_layers/num_gpu),
+    variabile d'ambiente LMC_N_GPU_LAYERS, default automatico (-1 = tutti i
+    layer se la libreria è compilata con supporto GPU, altrimenti 0 = CPU).
+    """
+    if params:
+        for key in ("n_gpu_layers", "num_gpu"):
+            raw = params.get(key)
+            if raw is not None and str(raw).strip() != "":
+                try:
+                    return max(-1, int(raw))
+                except (TypeError, ValueError):
+                    pass
+    env_val = hardware.env_n_gpu_layers()
+    if env_val is not None:
+        return max(-1, env_val)
+    info = hardware.llama_cpp_info()
+    return max(-1, int(info.get("n_gpu_layers_default") or 0))
+
+
+def _get_llama(path: str, n_ctx: int, n_gpu_layers: int = 0):
     from llama_cpp import Llama  # import ritardato: dipendenza opzionale
 
-    key = path
+    key = f"{path}|{n_ctx}|{n_gpu_layers}"
     cached = _llama_cache.get(key)
-    if cached is not None and cached[0] == n_ctx:
-        return cached[1]
-    # libera i modelli caricati in precedenza per non saturare la RAM
+    if cached is not None:
+        return cached
+    # libera i modelli caricati in precedenza per non saturare RAM/VRAM
     for k in list(_llama_cache.keys()):
         try:
-            _llama_cache[k][1].close()
+            _llama_cache[k].close()
         except Exception:
             pass
         _llama_cache.pop(k, None)
-    llm = Llama(model_path=path, n_ctx=n_ctx, verbose=False, logits_all=False)
-    _llama_cache[key] = (n_ctx, llm)
+    try:
+        llm = Llama(model_path=path, n_ctx=n_ctx, n_gpu_layers=n_gpu_layers,
+                    verbose=False, logits_all=False)
+    except Exception:
+        if n_gpu_layers == 0:
+            raise
+        # fallback su CPU se il backend GPU non riesce a caricare il modello
+        llm = Llama(model_path=path, n_ctx=n_ctx, n_gpu_layers=0, verbose=False, logits_all=False)
+    _llama_cache[key] = llm
     return llm
 
 
@@ -212,7 +253,8 @@ def llama_cpp_chat(path: str, messages: list[dict], params: dict) -> Iterator[di
         return
     try:
         n_ctx = int(params.get("num_ctx") or 4096)
-        llm = _get_llama(path, n_ctx)
+        n_gpu_layers = _llama_n_gpu_layers(params)
+        llm = _get_llama(path, n_ctx, n_gpu_layers)
         kwargs: dict[str, Any] = {"messages": messages, "stream": True}
         if params.get("temperature") is not None:
             kwargs["temperature"] = float(params["temperature"])

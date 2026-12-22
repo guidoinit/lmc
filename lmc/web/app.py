@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from .. import backends, config, hf_convert, hf_hub, modelfile, pipeline, registry, training
+from .. import backends, config, hardware, hf_convert, hf_hub, modelfile, pipeline, registry, training
 from ..gguf import READABLE_TYPES, GGUFError, GGUFReader, human_size
 from ..jobs import JobContext
 from ..jobs import jobs as job_manager
@@ -176,6 +176,7 @@ def api_config() -> dict:
     return {
         "config": config.config_dict(),
         "deps": deps,
+        "hardware": hardware.hardware_summary(),
         "capabilities": {
             "train_lora": bool(deps["torch"] and deps["transformers"] and deps["peft"]),
             "train_tiny": bool(deps["torch"] and deps["transformers"] and deps["tokenizers"]),
@@ -192,6 +193,12 @@ def api_config() -> dict:
             "disk_free_human": human_size(usage.free), "disk_total_human": human_size(usage.total),
         },
     }
+
+
+@app.get("/api/hardware")
+def api_hardware(refresh: bool = False) -> dict:
+    """Stato dell'accelerazione GPU (NVIDIA CUDA, AMD ROCm/HIP, Apple MPS)."""
+    return hardware.hardware_summary(force=refresh)
 
 
 @app.get("/api/status")

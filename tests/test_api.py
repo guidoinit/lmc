@@ -53,6 +53,11 @@ def test_config_and_status(client: TestClient):
     assert cfg["capabilities"]["convert"] is True
     assert "python" in cfg["system"] and cfg["system"]["disk_free"] > 0
     assert "torch" in cfg["deps"]
+    hw = cfg["hardware"]
+    assert set(("backend", "devices", "torch", "training", "llama_cpp", "hints")) <= set(hw)
+    assert hw["training"]["device"] in ("cpu", "cuda", "mps")
+    direct = client.get("/api/hardware", params={"refresh": 1}).json()
+    assert direct["torch"]["installed"] == hw["torch"]["installed"]
 
     st = client.get("/api/status").json()
     assert set(st["backends"].keys()) == {"ollama", "lmstudio", "llama_cpp"}

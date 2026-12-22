@@ -92,6 +92,58 @@ def _cmd_convert(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_hardware(args: argparse.Namespace) -> int:
+    from . import hardware
+
+    s = hardware.hardware_summary(force=True)
+    if args.json:
+        print(json.dumps(s, indent=2, ensure_ascii=False))
+        return 0
+    t = s.get("torch") or {}
+    tr = s.get("training") or {}
+    print("Accelerazione GPU — NVIDIA CUDA / AMD ROCm")
+    if t.get("installed"):
+        build = []
+        if t.get("cuda"):
+            build.append(f"CUDA {t['cuda']}")
+        if t.get("hip"):
+            build.append(f"ROCm/HIP {t['hip']}")
+        print(f"PyTorch          : {t.get('version')} ({', '.join(build) or 'solo CPU'})")
+    else:
+        print("PyTorch          : non installato")
+    devs = s.get("devices") or []
+    if devs:
+        for d in devs:
+            mem = ""
+            if d.get("memory_total"):
+                mem = f" · {d['memory_total'] / (1024 ** 3):.1f} GB"
+            print(f"GPU {d.get('index')}            : {d.get('name')} "
+                  f"[{str(d.get('vendor')).upper()} · {str(d.get('backend')).upper()}]{mem}")
+    else:
+        mps = s.get("mps") or {}
+        if mps.get("available"):
+            state = "attivo" if mps.get("enabled") else "disponibile ma disattivato (LMC_ALLOW_MPS=1)"
+            print(f"GPU              : Apple Silicon (MPS) — {state}")
+        else:
+            print("GPU              : nessuna GPU NVIDIA/AMD visibile da PyTorch")
+    print(f"Addestramento    : {tr.get('label') or tr.get('device')}")
+    if tr.get("note"):
+        print(f"                   {tr['note']}")
+    l = s.get("llama_cpp") or {}
+    if l.get("available"):
+        offload = "sì" if l.get("gpu_offload") else "no (build solo CPU)"
+        print(f"llama-cpp-python : {l.get('version') or 'installato'} — offload GPU: {offload}; "
+              f"n_gpu_layers default: {l.get('n_gpu_layers_default')}")
+    else:
+        print("llama-cpp-python : non installato")
+    hints = s.get("hints") or []
+    if hints:
+        print("\nSuggerimenti:")
+        for h in hints:
+            print(f" - {h}")
+    return 0
+
+
 def _cmd_modelfile(args: argparse.Namespace) -> int:
     from .modelfile import build_modelfile, sanitize_model_name
 
@@ -133,6 +185,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--name", default=None)
     p.add_argument("--pre-type", default=None)
     p.set_defaults(func=_cmd_convert)
+
+    p = sub.add_parser("hardware", aliases=["gpu"], help="Mostra GPU NVIDIA/AMD e stato accelerazione (CUDA/ROCm/MPS)")
+    p.add_argument("--json", action="store_true", help="Output JSON completo")
+    p.set_defaults(func=_cmd_hardware)
 
     p = sub.add_parser("modelfile", help="Genera un Modelfile Ollama per un GGUF")
     p.add_argument("gguf")
